@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stardrift Survey</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- HOSHI, the navigator AI — original chibi mascot, drawn once here as a
+       reusable symbol and shown in the side panel and on the end screens. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="hoshiSymbol" viewBox="0 0 120 120">
+        <!-- teal shoulder-length hair, back + side locks -->
+        <circle cx="60" cy="56" r="42" fill="#14b8a6"/>
+        <rect x="16" y="52" width="14" height="44" rx="7" fill="#0d9488"/>
+        <rect x="90" y="52" width="14" height="44" rx="7" fill="#0d9488"/>
+        <!-- round face -->
+        <circle cx="60" cy="62" r="30" fill="#ffe3cf"/>
+        <!-- bangs -->
+        <path d="M30 62 Q30 32 60 32 Q90 32 90 62 Q82 44 74 52 Q68 40 60 50 Q52 40 46 52 Q38 44 30 62 Z" fill="#14b8a6"/>
+        <!-- big eyes -->
+        <ellipse cx="48" cy="64" rx="6.5" ry="9" fill="#1e293b"/>
+        <ellipse cx="72" cy="64" rx="6.5" ry="9" fill="#1e293b"/>
+        <circle cx="50.5" cy="60.5" r="2.4" fill="#ffffff"/>
+        <circle cx="74.5" cy="60.5" r="2.4" fill="#ffffff"/>
+        <!-- blush + smile -->
+        <ellipse cx="38" cy="76" rx="5" ry="3" fill="#f9a8d4" opacity="0.85"/>
+        <ellipse cx="82" cy="76" rx="5" ry="3" fill="#f9a8d4" opacity="0.85"/>
+        <path d="M54 78 Q60 83 66 78" stroke="#b45309" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <!-- star hairpin -->
+        <polygon points="88,26 90.5,32 97,32.5 92,37 93.5,43.5 88,40 82.5,43.5 84,37 79,32.5 85.5,32" fill="#fbbf24" stroke="#f59e0b" stroke-width="1"/>
+        <!-- little headset -->
+        <path d="M28 58 Q28 26 60 26 Q92 26 92 58" stroke="#334155" stroke-width="4" fill="none"/>
+        <rect x="22" y="54" width="10" height="16" rx="4" fill="#475569"/>
+        <rect x="88" y="54" width="10" height="16" rx="4" fill="#475569"/>
+        <path d="M93 70 Q96 82 84 84" stroke="#334155" stroke-width="2.5" fill="none"/>
+        <circle cx="83" cy="84" r="3" fill="#f472b6"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div id="app">
+    <!-- ======================= STAGE (canvas + screens) ======================= -->
+    <div id="stage">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <!-- Overlay screens: title / pause / victory / game over.
+           Content is filled in by the game scripts (showScreen). -->
+      <div id="screen" class="hidden">
+        <div id="screenCard">
+          <h1 id="screenTitle">STARDRIFT SURVEY</h1>
+          <div id="screenHoshi" class="hidden">
+            <svg viewBox="0 0 120 120" aria-label="HOSHI"><use href="#hoshiSymbol"/></svg>
+            <p id="screenHoshiText"></p>
+          </div>
+          <p id="screenText"></p>
+          <div id="screenExtra"></div>
+          <button id="screenButton" type="button">Launch</button>
+          <p id="screenHint"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= SIDE PANEL (HUD + Survey Log) ======================= -->
+    <aside id="panel">
+      <h1 class="panel-title">STARDRIFT <span>SURVEY</span></h1>
+      <p class="panel-sub">Meridian Relay deep-range survey mission</p>
+
+      <!-- HOSHI, your navigator AI -->
+      <section id="hoshiBox">
+        <div id="hoshiPortrait"><svg viewBox="0 0 120 120" aria-label="HOSHI, navigator AI"><use href="#hoshiSymbol"/></svg></div>
+        <div id="hoshiBubble">
+          <span class="hoshi-label">HOSHI says</span>
+          <p id="hoshiBubbleText">Ready when you are, Captain!</p>
+        </div>
+      </section>
+
+      <section id="hud">
+        <div class="hud-row">
+          <span class="hud-label">Fuel</span>
+          <div class="bar"><div id="fuelBar" class="bar-fill fuel"></div></div>
+          <span class="hud-value" id="fuelValue">100</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">Hull</span>
+          <div class="bar"><div id="hullBar" class="bar-fill hull"></div></div>
+          <span class="hud-value" id="hullValue">100</span>
+        </div>
+        <div class="hud-row hud-stats">
+          <span>◆ Data Cores <strong id="coresValue">0</strong></span>
+          <span>◎ Sites <strong id="sitesValue">0 / 9</strong></span>
+        </div>
+        <div class="hud-row hud-stats">
+          <span>◷ <strong id="clockValue">Sol 1 · 00:00</strong></span>
+          <span id="scoreValue">Score 0</span>
+        </div>
+        <div id="statusLine">Awaiting launch…</div>
+      </section>
+
+      <section id="logSection">
+        <h2>Survey Log</h2>
+        <ul id="surveyLog"></ul>
+      </section>
+
+      <section id="controlsBox">
+        <h2>Controls</h2>
+        <ul>
+          <li><b>W A S D / ←↑↓→</b> — thrust (burns fuel)</li>
+          <li><b>Mouse click</b> — set navigation marker</li>
+          <li><b>Hold E / Space</b> — survey a nearby site (slow down first)</li>
+          <li><b>F</b> — at Meridian Relay: trade 3 ◆ for 40 fuel</li>
+          <li><b>Docking</b> — park slow &amp; close to the Relay; hull repairs free while docked</li>
+          <li><b>P / Esc</b> — pause · <b>M</b> — mute · <b>R</b> — restart (end screens)</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Classic scripts, in dependency order. No modules, no fetch, no network —
+       the game opens straight from file:// -->
+  <script src="config.js"></script>
+  <script src="audio.js"></script>
+  <script src="input.js"></script>
+  <script src="world.js"></script>
+  <script src="state.js"></script>
+  <script src="render.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
