@@ -1,240 +1,168 @@
 /* ==========================================================================
-   STARDRIFT SURVEY — stylesheet
-   Dark deep-space theme. Layout: canvas stage on the left, HUD/log panel
-   on the right. System fonts only, no external resources (works offline).
+   STARDRIFT SURVEY — style.css
+   A deep-space bridge console with a pastel heart: navy panels and hairline
+   steel borders, warmed by HOSHI-pink and survey-cyan accents. Layout is a
+   fixed stage (the canvas) beside a narrower instrument panel.
    ========================================================================== */
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; }
 
-html, body {
-  height: 100%;
-  background: #05070f radial-gradient(1200px 700px at 30% 20%, #0b1230 0%, #05070f 60%);
-  color: #dbe7ff;
-  font-family: "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif;
-}
+html, body { margin: 0; padding: 0; }
 
-#app {
-  display: flex;
-  gap: 16px;
-  justify-content: center;
-  align-items: stretch;
-  padding: 16px;
+body {
   min-height: 100vh;
+  background:
+    radial-gradient(1100px 500px at 15% -10%, rgba(87, 200, 220, 0.14), transparent 60%),
+    radial-gradient(900px 520px at 95% 0%, rgba(255, 127, 176, 0.12), transparent 55%),
+    linear-gradient(180deg, #060a1a 0%, #04060f 100%);
+  color: #e6efff;
+  font-family: "Segoe UI", "Trebuchet MS", Verdana, system-ui, sans-serif;
 }
 
-/* ------------------------------- Stage ---------------------------------- */
-#stage {
-  position: relative;
-  width: 960px;
-  height: 600px;
-  flex: 0 0 auto;
-  border: 1px solid #22355f;
+#app { max-width: 1280px; margin: 0 auto; padding: 8px 14px 14px; }
+
+/* ---- header ------------------------------------------------------------ */
+.site-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; padding: 4px 2px 8px;
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(90deg, #ff7fb0, #57c8dc, transparent 85%) 1;
+}
+.brand h1 {
+  margin: 0; font-size: 27px; letter-spacing: 4px; font-weight: 800;
+  background: linear-gradient(90deg, #ffd7ea, #ff7fb0 45%, #7fe7ea);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.brand h1 span { font-weight: 300; }
+.brand p { margin: 2px 0 0; font-size: 12px; color: #8fa8cf; letter-spacing: 1.2px; }
+.head-hint { margin: 0; font-size: 12px; color: #8fa8cf; white-space: nowrap; }
+
+kbd {
+  display: inline-block; padding: 0 5px; border: 1px solid #3a5484;
+  border-bottom-width: 2px; border-radius: 4px; background: #101c3d;
+  color: #cfe4ff; font: 11px/1.5 "Consolas", monospace;
+}
+
+/* ---- layout ------------------------------------------------------------ */
+#layout { display: flex; gap: 14px; align-items: flex-start; margin-top: 12px; }
+
+#stage { position: relative; flex: 0 0 auto; width: 960px; }
+
+#gameCanvas {
+  display: block; border: 1px solid #2b3f66; border-radius: 10px;
+  background: #050914;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.6), 0 14px 44px rgba(0, 0, 0, 0.55),
+              0 0 34px rgba(87, 200, 220, 0.07);
+}
+
+/* ---- overlay screens ---------------------------------------------------- */
+.screen {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 13px; padding: 34px 90px; text-align: center;
+  background: radial-gradient(ellipse at center, rgba(7, 12, 30, 0.72), rgba(4, 6, 16, 0.9));
   border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 0 42px rgba(38, 84, 190, 0.35), inset 0 0 60px rgba(0, 0, 0, 0.45);
-  background: #04060d;
+}
+.screen[hidden] { display: none !important; }
+.screen-title { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 800; color: #fdfdff; text-shadow: 0 2px 18px rgba(127, 231, 234, 0.35); }
+.screen-text { margin: 0; max-width: 560px; font-size: 14.5px; line-height: 1.55; color: #b9cbef; }
+.screen-text b { color: #ffd7ea; }
+.screen-hoshi { margin: 0; max-width: 520px; font-size: 14px; font-style: italic; color: #ffb7d5; }
+.screen-note { margin: 0; font-size: 12px; color: #7d94bd; }
+
+.btn {
+  border: 0; cursor: pointer; padding: 12px 30px; border-radius: 999px;
+  font: 700 16px/1 "Segoe UI", sans-serif; letter-spacing: 0.6px; color: #33101f;
+  background: linear-gradient(90deg, #ffb7d5, #ff7fb0);
+  box-shadow: 0 6px 22px rgba(255, 127, 176, 0.4);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 10px 26px rgba(255, 127, 176, 0.5); }
+.btn:active { transform: translateY(0); }
+
+.score-box {
+  min-width: 300px; padding: 10px 18px; border: 1px solid #35507f; border-radius: 10px;
+  background: rgba(13, 22, 48, 0.85); font-size: 14px; line-height: 1.7; color: #cfe4ff;
+}
+.score-box .total { border-top: 1px dashed #35507f; margin-top: 5px; padding-top: 5px; font-weight: 800; color: #ffd7ea; font-size: 16px; }
+.score-box span { float: right; font-variant-numeric: tabular-nums; }
+
+/* ---- side panel ---------------------------------------------------------- */
+#panel { flex: 1 1 auto; min-width: 272px; display: flex; flex-direction: column; gap: 12px; }
+
+.card {
+  padding: 12px 14px; border: 1px solid #22355e; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(16, 26, 56, 0.92), rgba(9, 15, 34, 0.92));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+.card-title {
+  margin: 0 0 8px; font-size: 11px; font-weight: 700;
+  letter-spacing: 2.2px; text-transform: uppercase; color: #7fe7ea;
 }
 
-#gameCanvas { display: block; width: 960px; height: 600px; cursor: crosshair; }
+/* HOSHI card: portrait left, speech bubble right with a little tail. */
+.hoshi-card { display: flex; gap: 10px; align-items: flex-start; }
+.hoshiPic { flex: 0 0 auto; width: 84px; height: 84px; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.5)); }
+.hoshiPic.big { width: 118px; height: 118px; }
+.bubble {
+  position: relative; flex: 1 1 auto; min-height: 74px;
+  padding: 8px 11px; border: 1px solid #35507f; border-radius: 12px;
+  background: #141f42;
+}
+.bubble::before {
+  content: ""; position: absolute; left: -7px; top: 26px;
+  width: 12px; height: 12px; transform: rotate(45deg);
+  background: #141f42; border-left: 1px solid #35507f; border-bottom: 1px solid #35507f;
+}
+.bubble-name { display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.8px; color: #ff9ecb; }
+.bubble p { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: #eaf2ff; }
 
-/* --------------------------- Overlay screens ----------------------------- */
-#screen {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(3, 6, 16, 0.72);
-  backdrop-filter: blur(2px);
-  z-index: 5;
-}
-#screen.hidden { display: none; }
+/* Meters + stats. state.js drives the fill widths and the .low flag. */
+.meter { display: grid; grid-template-columns: 40px 1fr 32px; align-items: center; gap: 8px; margin: 5px 0; }
+.m-label { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #a9c2ea; }
+.m-value { font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.track { height: 12px; border-radius: 6px; background: #0b1430; border: 1px solid #22355e; overflow: hidden; }
+.fill { height: 100%; width: 100%; border-radius: 6px; transition: width 0.18s ease; }
+#fuelBar { background: linear-gradient(90deg, #ffb347, #ff7fb0); }
+#hullBar { background: linear-gradient(90deg, #57c8dc, #7fe7ea); }
+.fill.low { background: linear-gradient(90deg, #ff5470, #ff8a5c); animation: lowpulse 0.9s ease-in-out infinite alternate; }
+@keyframes lowpulse { from { filter: brightness(0.85); } to { filter: brightness(1.3); } }
 
-#screenCard {
-  max-width: 620px;
-  text-align: center;
-  padding: 34px 40px;
-  background: linear-gradient(160deg, rgba(13, 22, 48, 0.95), rgba(7, 11, 26, 0.95));
-  border: 1px solid #f472b6;
-  border-radius: 14px;
-  box-shadow: 0 0 34px rgba(244, 114, 182, 0.28), 0 0 34px rgba(64, 120, 255, 0.35);
-}
-#screenCard h1 {
-  font-size: 40px;
-  letter-spacing: 4px;
-  color: #eaf2ff;
-  text-shadow: 0 0 18px rgba(96, 165, 250, 0.8), 0 0 34px rgba(244, 114, 182, 0.35);
-  margin-bottom: 12px;
-}
-#screenCard h1.win  { color: #a7f3c9; text-shadow: 0 0 18px rgba(52, 211, 153, 0.8); }
-#screenCard h1.lose { color: #fda4af; text-shadow: 0 0 18px rgba(244, 63, 94, 0.7); }
-#screenText { font-size: 15px; line-height: 1.55; color: #b9cdf5; white-space: pre-line; }
-#screenExtra { margin: 14px 0 4px; font-size: 14px; line-height: 1.7; color: #8fb4ff; }
-#screenExtra .score-line { font-size: 17px; color: #eaf2ff; }
-#screenButton {
-  margin-top: 18px;
-  padding: 12px 34px;
-  font-size: 16px;
-  letter-spacing: 2px;
-  color: #06122b;
-  background: linear-gradient(180deg, #7dd3fc, #38bdf8);
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 700;
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
-}
-#screenButton:hover { filter: brightness(1.12); }
-#screenHint { margin-top: 12px; font-size: 12px; color: #7d93c4; letter-spacing: 1px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; margin-top: 10px; }
+.stat span { display: block; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: #7d94bd; }
+.stat b { font-size: 15px; color: #fdfdff; font-variant-numeric: tabular-nums; }
 
-/* HOSHI on the end screens: portrait + one reaction line. */
-#screenHoshi { margin-bottom: 14px; }
-#screenHoshi.hidden { display: none; }
-#screenHoshi svg {
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #fdf2f8, #fbcfe8);
-  border: 2px solid #f9a8d4;
-  box-shadow: 0 0 18px rgba(244, 114, 182, 0.5);
-}
-#screenHoshiText {
-  margin-top: 8px;
-  font-size: 15px;
-  font-style: italic;
-  color: #fbcfe8;
-}
+#statusLine { min-height: 2.5em; margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: #a9c2ea; }
+#statusLine.good { color: #8df0c0; }
+#statusLine.warn { color: #ffd166; }
+#statusLine.bad { color: #ff8fab; }
 
-/* ------------------------------- Panel ----------------------------------- */
-#panel {
-  width: 340px;
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: linear-gradient(180deg, rgba(10, 17, 38, 0.92), rgba(6, 9, 22, 0.92));
-  border: 1px solid #22355f;
-  border-radius: 10px;
-  max-height: calc(100vh - 32px);
-}
-.panel-title { font-size: 22px; letter-spacing: 3px; color: #eaf2ff; }
-.panel-title span { color: #f9a8d4; }
-.panel-sub { font-size: 12px; color: #7d93c4; margin-top: -8px; }
+#minimap { display: block; width: 100%; height: auto; border: 1px solid #22355e; border-radius: 8px; background: #060b1c; }
 
-/* --------------------------- HOSHI, navigator AI -------------------------- */
-#hoshiBox {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 10px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(244, 114, 182, 0.12));
-  border: 1px solid #f472b6;
-  border-radius: 10px;
-  box-shadow: 0 0 16px rgba(244, 114, 182, 0.18);
-}
-#hoshiPortrait { flex: 0 0 auto; }
-#hoshiPortrait svg {
-  display: block;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #fdf2f8, #fbcfe8);
-  border: 2px solid #f9a8d4;
-  box-shadow: 0 0 12px rgba(244, 114, 182, 0.45);
-}
-#hoshiBubble { flex: 1; min-width: 0; }
-.hoshi-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: #f9a8d4;
-}
-#hoshiBubbleText {
-  font-size: 13px;
-  line-height: 1.45;
-  color: #fde7f3;
-  margin-top: 2px;
-}
-
-#panel h2 {
-  font-size: 13px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: #8fb4ff;
-  margin-bottom: 8px;
-  border-bottom: 1px solid #22355f;
-  padding-bottom: 5px;
-}
-
-/* --------------------------------- HUD ----------------------------------- */
-#hud { display: flex; flex-direction: column; gap: 7px; }
-.hud-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.hud-label { width: 36px; color: #9db8ec; letter-spacing: 1px; }
-.hud-value { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-.bar {
-  flex: 1;
-  height: 12px;
-  background: #0a1128;
-  border: 1px solid #2a4176;
-  border-radius: 6px;
-  overflow: hidden;
-}
-.bar-fill { height: 100%; width: 100%; transition: width 0.18s ease-out; }
-.bar-fill.fuel { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-.bar-fill.hull { background: linear-gradient(90deg, #059669, #34d399); }
-.bar-fill.low  { background: linear-gradient(90deg, #dc2626, #f87171) !important; }
-.hud-stats { justify-content: space-between; color: #c6d8fb; }
-.hud-stats strong { color: #ffffff; }
-#statusLine {
-  margin-top: 2px;
-  padding: 7px 10px;
-  font-size: 12.5px;
-  letter-spacing: 0.4px;
-  color: #a5f3c0;
-  background: rgba(6, 40, 26, 0.55);
-  border: 1px solid #14532d;
-  border-radius: 6px;
-  min-height: 32px;
-}
-#statusLine.warn { color: #fecdd3; background: rgba(50, 8, 18, 0.55); border-color: #7f1d2d; }
-#statusLine.info { color: #bae6fd; background: rgba(8, 32, 54, 0.55); border-color: #155e75; }
-
-/* ------------------------------ Survey Log ------------------------------- */
-#logSection { flex: 1; display: flex; flex-direction: column; min-height: 120px; }
+/* Survey Log: newest at the bottom, auto-scrolled by state.js. */
+.card.grow { display: flex; flex-direction: column; }
 #surveyLog {
-  flex: 1;
-  overflow-y: auto;
-  list-style: none;
-  padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: #33508f transparent;
+  list-style: none; margin: 0; padding: 0 2px 0 0;
+  height: 218px; overflow-y: auto;
+  font-size: 12px; line-height: 1.5; color: #c4d6f5;
+  scrollbar-width: thin; scrollbar-color: #35507f transparent;
 }
-#surveyLog li {
-  font-size: 12.5px;
-  line-height: 1.45;
-  padding: 6px 8px;
-  margin-bottom: 5px;
-  background: rgba(16, 28, 58, 0.55);
-  border-left: 3px solid #33508f;
-  border-radius: 4px;
-  color: #c9daf8;
-  animation: logIn 0.25s ease-out;
-}
-#surveyLog li .stamp { color: #6f8fc9; font-size: 11px; display: block; letter-spacing: 0.5px; }
-#surveyLog li.discovery { border-left-color: #38bdf8; background: rgba(10, 42, 66, 0.6); }
-#surveyLog li.good      { border-left-color: #34d399; }
-#surveyLog li.bad       { border-left-color: #f43f5e; background: rgba(56, 10, 22, 0.55); }
-#surveyLog li.system    { border-left-color: #a78bfa; }
-@keyframes logIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+#surveyLog li { padding: 4px 0; border-bottom: 1px dashed rgba(53, 80, 127, 0.4); }
+#surveyLog li:last-child { border-bottom: 0; }
+#surveyLog .stamp { margin-right: 7px; color: #6f8fc4; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#surveyLog li.good { color: #a9f2cd; }
+#surveyLog li.bad { color: #ffb3c6; }
+#surveyLog li.warn { color: #ffe1a8; }
+#surveyLog li.sys { color: #9fd8e8; }
 
-/* ------------------------------ Controls --------------------------------- */
-#controlsBox ul { list-style: none; font-size: 12px; line-height: 1.65; color: #9db8ec; }
-#controlsBox b { color: #e2ecff; font-weight: 600; }
+.help table { border-collapse: collapse; font-size: 11.5px; line-height: 1.5; color: #a9c2ea; }
+.help td { padding: 2.5px 0; vertical-align: top; }
+.help td:first-child { padding-right: 9px; white-space: nowrap; color: #cfe4ff; }
 
-@media (max-width: 1360px) {
-  #app { flex-wrap: wrap; }
-  #panel { max-height: none; width: 960px; }
-  #surveyLog { max-height: 260px; }
+/* Narrow windows: stack the panel under the stage. */
+@media (max-width: 1100px) {
+  #layout { flex-direction: column; }
+  #stage { width: 100%; }
+  #gameCanvas { width: 100%; height: auto; }
+  #panel { width: 100%; }
 }

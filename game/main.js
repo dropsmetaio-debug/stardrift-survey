@@ -1,313 +1,429 @@
 'use strict';
 /* ============================================================================
    STARDRIFT SURVEY — main.js
-   Screens & loop: title / pause / victory / game over, the simulation
-   update (physics, surveying, docking, hazards, win/lose), and boot.
-   Loaded last; all other game scripts must load before this one.
+   The helm: screen flow (title, pause, the two endings), the per-frame
+   simulation (flight, docking, surveying, hazards, running dry), HOSHI's
+   mood, and the loop that ties canvas, HUD and log together.
    ========================================================================== */
-const screenEl = el('screen'), screenTitle = el('screenTitle'),
-      screenText = el('screenText'), screenExtra = el('screenExtra'),
-      screenButton = el('screenButton'), screenHint = el('screenHint'),
-      screenHoshi = el('screenHoshi'), screenHoshiText = el('screenHoshiText');
 
-const SCREEN_COPY = {
-  title: {
-    title: 'STARDRIFT SURVEY', cls: '',
-    text: 'Chart all nine sites of an unmapped sector for the Meridian Relay.\n' +
-          'Mind your fuel, dodge the asteroid belt, and do not linger in the aurora\'s radiation.\n' +
-          'Your navigator HOSHI rides along — listen for her calls in the side panel.',
-    extra: 'WASD / Arrows — thrust · Click — set nav marker · Hold E — survey\n' +
-           'F at the Relay — 3 Data Cores → 40 fuel · Hull repairs free while docked',
-    button: 'Launch Mission', hint: 'Click or press Enter to launch'
-  },
-  paused: {
-    title: 'PAUSED', cls: '',
-    text: 'The sector waits. It is patient. Mostly.',
-    extra: '', button: 'Resume', hint: 'P / Esc to resume'
-  },
-  won: {
-    title: 'SECTOR CHARTED', cls: 'win',
-    text: '', extra: '', button: 'Fly Again (R)', hint: 'Every site surveyed — the Relay archives your log with pride'
-  },
-  lost: {
-    title: 'MISSION LOST', cls: 'lose',
-    text: '', extra: '', button: 'Try Again (R)', hint: 'The Relay will send another ship. It always does'
-  }
-};
+const canvasEl = el('gameCanvas');
+const ctx2d = canvasEl.getContext('2d');
+const miniCtx = el('minimap').getContext('2d');
 
-function showScreen(name) {
-  const c = SCREEN_COPY[name];
-  screenTitle.textContent = c.title;
-  screenTitle.className = c.cls;
-  screenButton.textContent = c.button;
-  screenHint.textContent = c.hint;
-  if (name === 'won') {
-    screenText.textContent = G.endReason;
-    screenExtra.innerHTML =
-      '<div class="score-line">Final score: <b>' + G.finalScore + '</b></div>' +
-      'Data Cores earned: ' + G.coresEarned + ' × ' + CFG.scorePerCore + ' = ' + (G.coresEarned * CFG.scorePerCore) + '<br>' +
-      'Fuel bonus: ' + Math.round(G.fuel) + ' · Hull bonus: ' + Math.round(G.hull) + '<br>' +
-      'Mission time: ' + fmtClock(G.elapsed) + ' (' + (Math.floor(G.elapsed / CFG.solLength) + 1) + ' Sols)';
-    screenHoshiText.textContent = '“We did it, Captain! All nine sites charted — best survey team in the whole sector! ☆”';
-    screenHoshi.classList.remove('hidden');
-  } else if (name === 'lost') {
-    screenText.textContent = G.endReason;
-    screenExtra.innerHTML =
-      'Sites surveyed: ' + G.surveyedCount + ' of ' + G.sites.length + ' · Data Cores banked: ' + G.coresEarned + '<br>' +
-      'Mission time: ' + fmtClock(G.elapsed);
-    screenHoshiText.textContent = '“Oh no… the mission is over. But hey — we\'ll fly again, right? Right?!”';
-    screenHoshi.classList.remove('hidden');
-  } else {
-    screenText.textContent = c.text;
-    screenExtra.textContent = c.extra;
-    screenHoshi.classList.add('hidden');
+const overlays = { title: el('titleScreen'), pause: el('pauseScreen'), end: el('endScreen') };
+
+/* Show exactly one overlay (or none, mid-flight). */
+function showOverlay(which) {
+  for (const key of Object.keys(overlays)) {
+    overlays[key].hidden = key !== which;
   }
-  screenEl.classList.remove('hidden');
 }
-function hideScreen() { screenEl.classList.add('hidden'); }
 
-function startMission() {
+/* ---------------------------------------------------------------------------
+   Camera: a soft chase that settles on the ship. state.js calls this with
+   dt = 1 after a reset, which lands the factor at ~1 — a clean snap.
+   ------------------------------------------------------------------------- */
+function updateCamera(dt) {
+  if (!G.ship) return;
+  const wantX = clamp(G.ship.x - CFG.viewW / 2, 0, CFG.worldW - CFG.viewW);
+  const wantY = clamp(G.ship.y - CFG.viewH / 2, 0, CFG.worldH - CFG.viewH);
+  const k = 1 - Math.exp(-7 * dt);
+  G.cam.x += (wantX - G.cam.x) * k;
+  G.cam.y += (wantY - G.cam.y) * k;
+}
+
+/* On the title screen the camera tours the sector on its own. */
+function titlePan(nowMs) {
+  const t = nowMs / 1000;
+  G.cam.x = (Math.sin(t * 0.045) * 0.5 + 0.5) * (CFG.worldW - CFG.viewW);
+  G.cam.y = (Math.cos(t * 0.032) * 0.5 + 0.5) * (CFG.worldH - CFG.viewH);
+}
+
+/* ---------------------------------------------------------------------------
+   HOSHI's voice. Event lines (launch, discovery, impact) speak at once and
+   hold the bubble for a few seconds; standing moods are keyed through
+   state.js's setHoshi so a held state never rewrites the DOM per frame.
+   ------------------------------------------------------------------------- */
+let hoshiHoldUntil = 0;
+
+function hoshiEvent(text, holdSeconds = 4) {
+  setHoshi(text);
+  hoshiHoldUntil = G.elapsed + holdSeconds;
+}
+
+const cruiseLines = [
+  "Blank charts in every direction. My favourite kind of map, honestly.",
+  "Nine sites out there, Captain. The sector is not going to survey itself.",
+  "Fuel check, hull check, snack check. Two of those are your job.",
+  "I have named three stars already. The paperwork can catch up later.",
+  "Quiet out here. The good kind of quiet — the exploring kind."
+];
+
+function hoshiMood() {
+  if (G.elapsed < hoshiHoldUntil) return;
+  const ship = G.ship;
+  const aurora = G.sites.find(s => s.rad);
+  if (G.insideRadiation) {
+    setHoshi("Radiation is chewing on the hull, Captain — grab the data and let's not linger.", 'rad');
+  } else if (G.surveyTarget) {
+    setHoshi('Steady… steady… keep us slow and close, the scan is drinking it in.', 'survey:' + G.surveyTarget.name);
+  } else if (G.docked) {
+    setHoshi("Docked and safe. Hull patches are free, fuel is three cores a tank-top — press F whenever you're ready.", 'dock');
+  } else if (G.hull < 30) {
+    setHoshi("The hull has seen better days, Captain. The Relay patches us for free — please point us home.", 'lowhull');
+  } else if (G.fuel < 25) {
+    setHoshi("Fuel is getting whisper-thin. Meridian Relay trades three cores for forty fuel — worth the trip.", 'lowfuel');
+  } else if (G.nearSite) {
+    setHoshi(G.nearSite.name + ' is right there, Captain — slow down over it and hold E to survey.', 'near:' + G.nearSite.name);
+  } else if (aurora && !aurora.surveyed && Math.hypot(ship.x - aurora.x, ship.y - aurora.y) < aurora.rad + 130) {
+    setHoshi("That's Kirameki's radiation ring ahead. Rich data, rude neighbourhood. In and out, Captain.", 'radnear');
+  } else {
+    const idx = Math.floor(G.elapsed / 16) % cruiseLines.length;
+    setHoshi(cruiseLines[idx], 'cruise' + idx);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Status line: one helpful sentence at a time, rewritten only on change.
+   ------------------------------------------------------------------------- */
+let lastStatusText = '';
+function statusNow() {
+  const ship = G.ship;
+  if (G.docked) return ['Docked at Meridian Relay — F trades ' + CFG.tradeCores + ' Data Cores → ' + CFG.tradeFuel + ' fuel. Hull repairs run free.', 'good'];
+  if (G.surveyTarget) return ['Surveying ' + G.surveyTarget.name + ' — hold E and keep her slow…', ''];
+  if (G.nearSite) {
+    const sp = Math.hypot(ship.vx, ship.vy);
+    if (sp > CFG.surveyTopSpeed) return ['In range of ' + G.nearSite.name + ', but too fast to survey — bleed off speed first.', 'warn'];
+    return ['In range of ' + G.nearSite.name + ' — hold E to survey.', ''];
+  }
+  if (G.insideRadiation) return ['☢ Inside the radiation zone — hull is draining. Faster while surveying.', 'bad'];
+  if (G.fuel <= 0) return ['Fuel empty. If we stop moving out here, we are stranded.', 'bad'];
+  if (G.marker) {
+    const d = Math.round(Math.hypot(G.marker.x - ship.x, G.marker.y - ship.y));
+    return ['Nav marker ' + d + ' m out. Survey all 9 sites to finish the chart.', ''];
+  }
+  return ['Survey all 9 sites. Mind the belt, the aurora, and the fuel gauge.', ''];
+}
+function pushStatus() {
+  const [text, kind] = statusNow();
+  if (text !== lastStatusText) {
+    lastStatusText = text;
+    setStatus(text, kind);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Mission flow.
+   ------------------------------------------------------------------------- */
+function launchMission() {
   AudioSys.ensure();
   resetGame();
   clearLog();
   G.mode = 'playing';
   G.started = true;
-  hideScreen();
-  setHoshi('Launching, Captain! Nine sites out there, and I\'m ready to chart every single one! ☆');
-  logEvent('Mission start. Launched from Meridian Relay with a full tank and a blank chart. HOSHI: "Ready when you are, Captain!"', 'system');
-  logEvent('Objective: survey all 9 sites. Fuel is life — the Relay trades 3 Data Cores for 40 fuel. HOSHI: "I\'ll keep the log, you keep us flying!"', 'system');
-  setStatus('Surveying the sector — 0 of 9 sites charted.', '');
+  G.hitInvuln = 1.5;               // a breath of grace off the dock
+  hoshiHoldUntil = 0;
+  lastStatusText = '';
+  showOverlay(null);
+  logEvent('Undocked from Meridian Relay. The sector is ours, Captain.', 'sys');
+  logEvent('Chart all 9 sites. Cores trade for fuel back at the Relay — dock slow and close.', 'sys');
+  hoshiEvent("And away we go! Nine blank charts, one brave little ship, and the best navigator in the sector. (It's me. I'm the navigator.)", 5);
+  AudioSys.click();
   refreshHUD();
 }
 
-function togglePause() {
-  if (G.mode === 'playing') { G.mode = 'paused'; showScreen('paused'); }
-  else if (G.mode === 'paused') { G.mode = 'playing'; hideScreen(); }
+function finishMission(won, reason) {
+  if (G.mode === 'won' || G.mode === 'lost') return;
+  G.mode = won ? 'won' : 'lost';
+  G.endReason = reason;
+  G.finalScore = liveScore();
+  const title = el('endTitle'), text = el('endText'), hoshi = el('endHoshiText'), box = el('endScore');
+  if (won) {
+    title.textContent = '🌟 Sector Charted!';
+    hoshi.textContent = '"We did it! Nine worlds, nine stories, one extremely smug navigator. Saving the chart under \'best day ever\'."';
+    text.textContent = 'Every site in the sector is surveyed and the Meridian Relay has its chart. The data cores are already singing in the archive.';
+    logEvent('All 9 sites surveyed — the sector is charted. Mission complete!', 'good');
+    AudioSys.win();
+  } else if (reason === 'stranded') {
+    title.textContent = 'Adrift';
+    hoshi.textContent = '"No fuel, no thrust, no worries — I\'ve lit the beacon and put the kettle on. The Relay tow drones owe me a favour…"';
+    text.textContent = 'Tanks dry and drifting, the ship settles into the long quiet. The Relay logs the mission as lost — and starts planning the rescue.';
+    logEvent('Fuel exhausted and adrift. The mission is lost.', 'bad');
+    AudioSys.lose();
+  } else {
+    title.textContent = 'Hull Breach';
+    hoshi.textContent = '"Hull\'s gone, but the escape pod has excellent snacks and a full log of everything we found. Priorities, Captain."';
+    text.textContent = 'The hull gives way under the accumulated damage. The pod carries the Survey Log home — the discoveries survive, even if the ship does not.';
+    logEvent('Hull integrity lost. The mission ends in the escape pod.', 'bad');
+    AudioSys.lose();
+  }
+  box.innerHTML =
+    '<div>Data Cores earned <span>' + G.coresEarned + ' × ' + CFG.scorePerCore + ' = ' + (G.coresEarned * CFG.scorePerCore) + '</span></div>' +
+    '<div>Fuel remaining <span>' + Math.round(G.fuel) + '</span></div>' +
+    '<div>Hull remaining <span>' + Math.round(Math.max(0, G.hull)) + '</span></div>' +
+    '<div class="total">Final score <span>' + G.finalScore + '</span></div>';
+  showOverlay('end');
+  refreshHUD();
 }
 
-/* Central gesture handler: starts the mission from the title screen, routes
-   clicks to the nav marker while playing, and handles one-shot keys. */
-function handleGesture(code, wx, wy) {
-  if (code === 'KeyM') { AudioSys.muted = !AudioSys.muted; setStatus(AudioSys.muted ? 'Sound muted.' : 'Sound on.', 'info'); return; }
+function setPaused(on) {
+  if (on && G.mode === 'playing') {
+    G.mode = 'paused';
+    showOverlay('pause');
+    AudioSys.click();
+  } else if (!on && G.mode === 'paused') {
+    G.mode = 'playing';
+    showOverlay(null);
+    AudioSys.click();
+  }
+}
+
+/* The F-key trade at the Relay counter. */
+function tryTrade() {
+  if (!G.docked) {
+    setStatus('The fuel trade only runs while docked at Meridian Relay.', 'warn');
+    lastStatusText = 'The fuel trade only runs while docked at Meridian Relay.';
+    AudioSys.denied();
+    return;
+  }
+  if (G.cores < CFG.tradeCores) {
+    hoshiEvent('We need ' + CFG.tradeCores + ' Data Cores for a fuel trade, Captain — one more survey should do it.');
+    AudioSys.denied();
+    return;
+  }
+  if (G.fuel > CFG.fuelMax - 1) {
+    hoshiEvent('Tanks are already brim-full, Captain. Even I cannot pour fuel into a full sky.');
+    AudioSys.denied();
+    return;
+  }
+  G.cores -= CFG.tradeCores;
+  G.fuel = Math.min(CFG.fuelMax, G.fuel + CFG.tradeFuel);
+  AudioSys.refuel();
+  logEvent('Traded ' + CFG.tradeCores + ' Data Cores → +' + CFG.tradeFuel + ' fuel at the Relay counter.', 'good');
+  hoshiEvent('Fuel traded and tanks singing. The Relay quartermaster sends her regards, as always.');
+  refreshHUD();
+}
+
+/* ---------------------------------------------------------------------------
+   Input: input.js reports every key press and canvas click here.
+   ------------------------------------------------------------------------- */
+function onGesture(code, wx, wy) {
+  AudioSys.ensure();
+  if (code === 'KeyM') {
+    AudioSys.muted = !AudioSys.muted;
+    setHoshi(AudioSys.muted ? 'Sound off. Just you, me, and the void, Captain.' : 'Sound back on! The void missed our soundtrack.');
+    return;
+  }
   if (G.mode === 'title') {
-    if (code === 'Enter' || code === 'MouseClick') startMission();
+    if (code === 'Enter' || code === 'Space' || code === 'MouseClick') launchMission();
     return;
   }
   if (G.mode === 'won' || G.mode === 'lost') {
-    if (code === 'KeyR' || code === 'Enter') startMission();
+    if (code === 'KeyR' || code === 'Enter') launchMission();
     return;
   }
-  if (code === 'KeyP' || code === 'Escape') { togglePause(); return; }
+  if (code === 'KeyP' || code === 'Escape') {
+    setPaused(G.mode === 'playing');
+    return;
+  }
   if (G.mode !== 'playing') return;
-  if (code === 'MouseClick') { G.marker = { x: clamp(wx, 24, CFG.worldW - 24), y: clamp(wy, 24, CFG.worldH - 24) }; AudioSys.click(); }
-  if (code === 'KeyF') tryRefuel();
-}
-
-screenButton.addEventListener('click', () => {
-  AudioSys.ensure();
-  if (G.mode === 'title' || G.mode === 'won' || G.mode === 'lost') startMission();
-  else if (G.mode === 'paused') togglePause();
-});
-screenEl.addEventListener('mousedown', e => {
-  if (G.mode === 'title' && e.target === screenEl) startMission();
-});
-
-/* ============================ UPDATE ===================================== */
-function updateCamera(dt) {
-  const s = G.ship;
-  G.cam.x = clamp(s.x - CFG.viewW / 2, 0, CFG.worldW - CFG.viewW);
-  G.cam.y = clamp(s.y - CFG.viewH / 2, 0, CFG.worldH - CFG.viewH);
-}
-
-function nearestSite(maxPad) {
-  let best = null, bestD = Infinity;
-  for (const site of G.sites) {
-    if (site.surveyed) continue;
-    const d = dist(G.ship.x, G.ship.y, site.x, site.y) - site.r;
-    if (d < bestD) { bestD = d; best = site; }
+  if (code === 'MouseClick') {
+    G.marker = { x: wx, y: wy };
+    AudioSys.click();
+  } else if (code === 'KeyF') {
+    tryTrade();
   }
-  return bestD <= maxPad ? best : null;
 }
 
-function tryRefuel() {
+/* ---------------------------------------------------------------------------
+   The simulation, one slice per frame.
+   ------------------------------------------------------------------------- */
+function shipSpeed() { return Math.hypot(G.ship.vx, G.ship.vy); }
+
+/* Turn the nose toward a heading by at most maxStep radians. */
+function turnToward(current, target, maxStep) {
+  let d = (target - current) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return current + clamp(d, -maxStep, maxStep);
+}
+
+function flyShip(dt) {
+  const ship = G.ship;
+  const tv = Input.thrustVector();
+  G.thrusting = false;
+  if ((tv.x !== 0 || tv.y !== 0) && G.fuel > 0) {
+    ship.vx += tv.x * CFG.thrustPower * dt;
+    ship.vy += tv.y * CFG.thrustPower * dt;
+    G.fuel = Math.max(0, G.fuel - CFG.burnRate * dt);
+    G.thrusting = true;
+  }
+  const drag = Math.exp(-CFG.dragRate * dt);
+  ship.vx *= drag;
+  ship.vy *= drag;
+  const sp = shipSpeed();
+  if (sp > CFG.topSpeed) {
+    ship.vx *= CFG.topSpeed / sp;
+    ship.vy *= CFG.topSpeed / sp;
+  }
+  ship.x += ship.vx * dt;
+  ship.y += ship.vy * dt;
+  /* The sector edge is a wall, not a suggestion. */
+  if (ship.x < ship.radius) { ship.x = ship.radius; ship.vx = Math.max(0, ship.vx); }
+  if (ship.x > CFG.worldW - ship.radius) { ship.x = CFG.worldW - ship.radius; ship.vx = Math.min(0, ship.vx); }
+  if (ship.y < ship.radius) { ship.y = ship.radius; ship.vy = Math.max(0, ship.vy); }
+  if (ship.y > CFG.worldH - ship.radius) { ship.y = CFG.worldH - ship.radius; ship.vy = Math.min(0, ship.vy); }
+  if (sp > 12) ship.angle = turnToward(ship.angle, Math.atan2(ship.vy, ship.vx), 10 * dt);
+}
+
+function driftAsteroids(dt) {
+  for (const rock of G.asteroids) {
+    rock.x = rock.cx + Math.cos(G.elapsed * rock.wobSpd + rock.wobPh) * rock.wob;
+    rock.y = rock.cy + Math.sin(G.elapsed * rock.wobSpd + rock.wobPh) * rock.wob;
+    rock.rot += rock.vr * dt;
+  }
+}
+
+function checkDock(dt) {
+  const ship = G.ship;
+  const d = Math.hypot(ship.x - STARBASE.x, ship.y - STARBASE.y);
+  const wasDocked = G.docked;
+  G.docked = d < STARBASE.r + CFG.dockReach && shipSpeed() < CFG.dockTopSpeed;
   if (!G.docked) return;
-  if (G.fuel >= CFG.fuelMax - 0.5) { setStatus('Fuel tanks already full.', 'info'); AudioSys.denied(); return; }
-  if (G.cores < CFG.refuelCost) {
-    setStatus('Refuel needs ' + CFG.refuelCost + ' Data Cores — you have ' + G.cores + '.', 'warn');
-    AudioSys.denied(); return;
+  G.hull = Math.min(CFG.hullMax, G.hull + CFG.repairPerSec * dt);
+  const hold = Math.exp(-3 * dt);
+  ship.vx *= hold;
+  ship.vy *= hold;
+  if (!wasDocked) {
+    logEvent('Docked at Meridian Relay. Hull patches free; F trades ' + CFG.tradeCores + ' cores → ' + CFG.tradeFuel + ' fuel.', 'sys');
+    hoshiEvent("Docked and safe. Smell that? That's the smell of free hull patches and reasonably priced fuel.");
+    AudioSys.click();
   }
-  G.cores -= CFG.refuelCost;
-  G.fuel = Math.min(CFG.fuelMax, G.fuel + CFG.refuelAmount);
-  AudioSys.refuel();
-  logEvent('Traded ' + CFG.refuelCost + ' Data Cores for ' + CFG.refuelAmount + ' fuel at Meridian Relay. HOSHI: "Fuel topped up — the quartermaster likes us!"', 'good');
-  setHoshi('Fuel topped up! The quartermaster says we\'re his favourite crew. ☆');
-  setStatus('Refuelled. The Relay quartermaster nods approvingly.', '');
 }
 
 function completeSurvey(site) {
   site.surveyed = true;
-  G.surveyedCount++;
+  G.surveyedCount += 1;
   G.cores += site.cores;
   G.coresEarned += site.cores;
-  G.surveyTarget = null; G.surveyProgress = 0;
-  AudioSys.survey(); AudioSys.discovery(); AudioSys.chime();
-  logEvent('Surveyed ' + site.name + ' (+' + site.cores + ' Data Cores). ' + pick(site.lines), 'discovery');
-  setHoshi('Survey complete! ' + site.name + ' is charted — +' + site.cores + ' Data Cores, Captain! ☆');
-  if (G.surveyedCount >= G.sites.length) endGame(true, 'All nine sites surveyed. The sector is ours — charted, at least.');
-  else setStatus(site.name + ' surveyed. ' + (G.sites.length - G.surveyedCount) + ' to go.', '');
+  G.surveyTarget = null;
+  G.surveyProgress = 0;
+  logEvent('[' + site.name + '] ' + pick(site.lines), 'good');
+  AudioSys.discovery();
+  AudioSys.chime();
+  hoshiEvent('Survey complete — ' + site.name + ' gives up ' + site.cores + ' Data Cores! That is ' + G.surveyedCount + ' of 9 charted, Captain.');
+  if (G.surveyedCount >= G.sites.length) finishMission(true, '');
 }
 
-function endGame(won, reason) {
-  G.mode = won ? 'won' : 'lost';
-  G.endReason = reason;
-  G.finalScore = liveScore();
-  if (won) {
-    AudioSys.win();
-    logEvent('MISSION COMPLETE — ' + reason + ' Final score: ' + G.finalScore + '. HOSHI: "All nine sites charted! Best crew in the sector!"', 'good');
-    setHoshi('We did it, Captain! All nine sites charted! Best survey team in the whole sector! ☆');
-  } else {
-    AudioSys.lose();
-    logEvent('MISSION FAILED — ' + reason + ' HOSHI: "We\'ll fly again, Captain. I promise."', 'bad');
-    setHoshi('Oh no… the mission is over. But hey — we\'ll fly again, right? Right?!');
+function runSurvey(dt) {
+  const ship = G.ship;
+  let candidate = null;
+  for (const site of G.sites) {
+    if (site.surveyed) continue;
+    if (Math.hypot(ship.x - site.x, ship.y - site.y) < site.r + CFG.surveyReach) { candidate = site; break; }
   }
-  showScreen(won ? 'won' : 'lost');
-}
-
-function update(dt) {
-  const s = G.ship;
-  G.elapsed += dt;
-  if (G.hitInvuln > 0) G.hitInvuln -= dt;
-
-  /* --- thrust & inertia --- */
-  const tv = Input.thrustVector();
-  G.thrusting = (tv.x !== 0 || tv.y !== 0) && G.fuel > 0;
-  if (G.thrusting) {
-    s.vx += tv.x * CFG.thrustAccel * dt;
-    s.vy += tv.y * CFG.thrustAccel * dt;
-    G.fuel = Math.max(0, G.fuel - CFG.fuelBurn * dt);
-  }
-  const dampK = Math.exp(-CFG.damping * dt);
-  s.vx *= dampK; s.vy *= dampK;
-  s.x = clamp(s.x + s.vx * dt, 20, CFG.worldW - 20);
-  s.y = clamp(s.y + s.vy * dt, 20, CFG.worldH - 20);
-  const speed = Math.hypot(s.vx, s.vy);
-  if (speed > 6) s.angle = Math.atan2(s.vy, s.vx);
-
-  /* --- navigation marker --- */
-  if (G.marker && dist(s.x, s.y, G.marker.x, G.marker.y) < 36) { G.marker = null; AudioSys.click(); }
-
-  /* --- docking at Meridian Relay --- */
-  const dBase = dist(s.x, s.y, STARBASE.x, STARBASE.y);
-  const wasDocked = G.docked;
-  G.docked = dBase < CFG.dockRange && speed < CFG.dockMaxSpeed;
-  if (G.docked && !wasDocked) {
-    logEvent('Docked at Meridian Relay. Hull repairs running; press F to trade cores for fuel. HOSHI: "Safe and sound! Repairs underway."', 'system');
-    AudioSys.click();
-  }
-  if (G.docked) G.hull = Math.min(CFG.hullMax, G.hull + CFG.dockRepairRate * dt);
-
-  /* --- surveying --- */
-  const target = nearestSite(CFG.surveyRangePad);
-  if (Input.surveying() && target && speed < CFG.surveyMaxSpeed && !G.docked) {
-    if (G.surveyTarget !== target) { G.surveyTarget = target; G.surveyProgress = 0; }
-    G.surveyProgress += dt / CFG.surveyTime;
-    if (G.surveyProgress >= 1) completeSurvey(target);
+  G.nearSite = candidate;
+  if (candidate && Input.surveying() && shipSpeed() <= CFG.surveyTopSpeed) {
+    if (G.surveyTarget !== candidate) {
+      G.surveyTarget = candidate;
+      G.surveyProgress = 0;
+      AudioSys.survey();
+    }
+    G.surveyProgress += dt / CFG.surveySeconds;
+    if (G.surveyProgress >= 1) completeSurvey(candidate);
   } else {
     G.surveyTarget = null;
-    G.surveyProgress = Math.max(0, G.surveyProgress - dt * 1.5);
+    G.surveyProgress = Math.max(0, G.surveyProgress - dt * 1.6);
   }
-
-  /* --- asteroids: drift + collision --- */
-  for (const rock of G.asteroids) {
-    rock.rot += rock.vr * dt;
-    rock.cx = rock.x + Math.cos(G.elapsed * rock.wobSpd + rock.wobPh) * rock.wob;
-    rock.cy = rock.y + Math.sin(G.elapsed * rock.wobSpd * 0.8 + rock.wobPh) * rock.wob;
-    if (G.hitInvuln <= 0 && dist(s.x, s.y, rock.cx, rock.cy) < rock.r + s.radius - 2) {
-      const nx = (s.x - rock.cx), ny = (s.y - rock.cy);
-      const nl = Math.hypot(nx, ny) || 1;
-      const push = rock.r + s.radius + 2;
-      s.x = rock.cx + (nx / nl) * push; s.y = rock.cy + (ny / nl) * push;
-      const dot = s.vx * (nx / nl) + s.vy * (ny / nl);
-      s.vx = (s.vx - 2 * dot * (nx / nl)) * 0.62;
-      s.vy = (s.vy - 2 * dot * (ny / nl)) * 0.62;
-      G.hull -= CFG.asteroidDamage;
-      G.hitInvuln = CFG.hitInvulnTime;
-      AudioSys.hit();
-      logEvent('Asteroid impact! Hull −' + CFG.asteroidDamage + '. HOSHI: "Oof — that one rattled my circuits!"', 'bad');
-      setHoshi('Ouch! That asteroid came out of nowhere — hull took a knock!');
-      if (G.hull <= 0) { G.hull = 0; endGame(false, 'Hull integrity failed in the asteroid belt. The survey ends in drifting wreckage.'); return; }
-    }
-  }
-
-  /* --- radiation zone (Kirameki Aurora) --- */
-  const aurora = G.sites.find(si => si.radiation);
-  let inRad = false;
-  if (aurora) inRad = dist(s.x, s.y, aurora.x, aurora.y) < aurora.radiation;
-  if (inRad && !G.insideRadiation) {
-    logEvent('Radiation warning: Kirameki Aurora\'s magnetosphere is chewing on the hull. HOSHI: "My sensors are screaming, Captain!"', 'bad');
-    setHoshi('Radiation spike! My sensors are tingling — let\'s not stay here too long!');
-  }
-  G.insideRadiation = inRad;
-  if (inRad) {
-    G.hull -= CFG.radiationDps * dt * (G.surveyTarget === aurora ? 1.6 : 1);
-    if (G.hull <= 0) { G.hull = 0; endGame(false, 'Radiation overwhelmed the hull at Kirameki Aurora. Beautiful to the end.'); return; }
-  }
-
-  /* --- stranded check: no fuel, no momentum, no dock --- */
-  if (G.fuel <= 0 && speed < CFG.strandedSpeed && !G.docked) {
-    G.strandedTimer += dt;
-    if (G.strandedTimer > CFG.strandedGrace) {
-      endGame(false, 'Out of fuel and adrift, beyond reach of Meridian Relay. The stars keep the ship.');
-      return;
-    }
-  } else G.strandedTimer = 0;
-
-  /* --- status line (+ HOSHI's running commentary, keyed so it only
-         changes when the situation changes) --- */
-  if (G.docked) {
-    setStatus('Docked at Meridian Relay — hull repairing. F: trade ' + CFG.refuelCost + '◆ → ' + CFG.refuelAmount + ' fuel.', '');
-    setHoshi('Docked safe and sound! Hull repairs are running — take a breath, Captain.', 'docked');
-  }
-  else if (inRad) {
-    setStatus('⚠ RADIATION — hull draining. Survey fast or fall back.', 'warn');
-    setHoshi('Radiation spike! My sensors are tingling — let\'s not linger here!', 'radiation');
-  }
-  else if (G.surveyTarget) {
-    setStatus('Surveying ' + G.surveyTarget.name + '… ' + Math.round(G.surveyProgress * 100) + '%', 'info');
-    setHoshi('Surveying ' + G.surveyTarget.name + '… almost there! Keep holding steady!', 'survey:' + G.surveyTarget.id);
-  }
-  else if (target && speed >= CFG.surveyMaxSpeed) setStatus(target.name + ' in range — slow down to survey (hold E).', 'info');
-  else if (target) setStatus(target.name + ' in survey range — hold E / Space.', 'info');
-  else if (G.fuel <= 0) {
-    setStatus('Fuel empty! Drift to Meridian Relay on momentum, or be stranded.', 'warn');
-    setHoshi('Fuel is empty… we\'re drifting on momentum now. Hold on tight!', 'emptyfuel');
-  }
-  else if (G.fuel < 20) {
-    setStatus('Fuel low. Meridian Relay trades 3◆ for 40 fuel.', 'warn');
-    setHoshi('Fuel is getting low, Captain! The Relay trades 3 Data Cores for 40 fuel — let\'s head home soon!', 'lowfuel');
-  }
-  else setStatus('Surveying the sector — ' + G.surveyedCount + ' of ' + G.sites.length + ' sites charted.', '');
-
-  updateCamera(dt);
-  refreshHUD();
 }
 
-/* ============================ MAIN LOOP ================================== */
-/* Main loop: fixed camera/render every frame; simulation only while playing. */
+let lastRadWarnAt = -10;
+function applyHazards(dt) {
+  const ship = G.ship;
+  if (G.hitInvuln > 0) G.hitInvuln -= dt;
+
+  /* Asteroid impacts: a firm bounce, a dented hull, a short mercy blink. */
+  for (const rock of G.asteroids) {
+    const dx = ship.x - rock.x, dy = ship.y - rock.y;
+    const d = Math.hypot(dx, dy);
+    const touch = rock.r + ship.radius - 2;
+    if (d >= touch || d === 0 || G.hitInvuln > 0) continue;
+    const nx = dx / d, ny = dy / d;
+    ship.x = rock.x + nx * (touch + 2);
+    ship.y = rock.y + ny * (touch + 2);
+    const dot = ship.vx * nx + ship.vy * ny;
+    ship.vx = (ship.vx - 2 * dot * nx) * 0.7 + nx * 55;
+    ship.vy = (ship.vy - 2 * dot * ny) * 0.7 + ny * 55;
+    G.hull -= CFG.rockDamage;
+    G.hitInvuln = CFG.graceAfterHit;
+    AudioSys.hit();
+    logEvent('Impact! A belt rock dents the hull (-' + CFG.rockDamage + '). HOSHI files a formal complaint with the asteroid.', 'bad');
+    hoshiEvent('Ow — noted, logged, and only slightly taken personally. Hull at ' + Math.max(0, Math.ceil(G.hull)) + ', Captain.');
+    if (G.hull <= 0) { finishMission(false, 'hull'); return; }
+  }
+
+  /* The aurora's radiation: steady drain, worse while holding a survey. */
+  const aurora = G.sites.find(s => s.rad);
+  G.insideRadiation = !!aurora && Math.hypot(ship.x - aurora.x, ship.y - aurora.y) < aurora.rad;
+  if (G.insideRadiation) {
+    const rate = G.surveyTarget ? CFG.radSurveyDps : CFG.radDps;
+    G.hull -= rate * dt;
+    if (G.elapsed - lastRadWarnAt > 4) {
+      lastRadWarnAt = G.elapsed;
+      logEvent('Radiation is eating the hull (' + rate.toFixed(1) + '/s). The aurora does not care that we are guests.', 'warn');
+    }
+    if (G.hull <= 0) { finishMission(false, 'hull'); return; }
+  }
+
+  /* Running dry: empty, slow and unable to trade is the definition of adrift. */
+  const canTradeOut = G.docked && G.cores >= CFG.tradeCores;
+  if (G.fuel <= 0 && shipSpeed() < CFG.strandSpeed && !canTradeOut) {
+    G.strandedTimer += dt;
+    if (G.strandedTimer >= CFG.strandSeconds) finishMission(false, 'stranded');
+  } else {
+    G.strandedTimer = 0;
+  }
+}
+
+function simulate(dt) {
+  driftAsteroids(dt);
+  flyShip(dt);
+  checkDock(dt);
+  runSurvey(dt);
+  applyHazards(dt);
+  hoshiMood();
+  pushStatus();
+}
+
+/* ---------------------------------------------------------------------------
+   The loop and the boot.
+   ------------------------------------------------------------------------- */
 let lastTs = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
-  lastTs = ts;
-  if (G.mode === 'playing') update(dt);
-  render(ts / 1000);
+  const now = ts / 1000;
+  const dt = Math.min(0.05, lastTs ? now - lastTs : 0.016);
+  lastTs = now;
+  if (G.mode === 'playing') {
+    G.elapsed += dt;
+    simulate(dt);
+    updateCamera(dt);
+  } else if (G.mode === 'title') {
+    titlePan(ts);
+  }
+  paintScene(ctx2d);
+  paintMinimap(miniCtx);
+  refreshHUD();
 }
 
-/* Boot: build a world behind the title screen so it looks alive. */
 resetGame();
+clearLog();
+logEvent('Stardrift Survey, ready at the Relay dock. Press Launch when you are, Captain.', 'sys');
+setHoshi('Charts blank, tanks full, crew adorable. Ready when you are, Captain.');
+Input.init(canvasEl, G.cam, onGesture);
+el('launchBtn').addEventListener('click', () => { if (G.mode === 'title') launchMission(); });
+el('restartBtn').addEventListener('click', () => { if (G.mode === 'won' || G.mode === 'lost') launchMission(); });
+el('resumeBtn').addEventListener('click', () => setPaused(false));
+showOverlay('title');
 refreshHUD();
-setStatus('Awaiting launch…', 'info');
-setHoshi('Ready when you are, Captain! Press Launch and let\'s chart the sector! ☆');
-showScreen('title');
-Input.init(canvas, G.cam, handleGesture);
 requestAnimationFrame(frame);
