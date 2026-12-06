@@ -4,7 +4,7 @@
 
 # Stardrift Survey
 
-**Stardrift Survey** is a complete, original 2D space exploration game that runs in any desktop browser with zero dependencies — just open `game/index.html`. You pilot the last survey ship of the Meridian Relay across an unmapped 2000×1400 sector: chart nine wildly different worlds, from the singing crystal fields of Suisho Fields to the blinking derelict Yūrei Lantern, trade your findings for fuel at the starbase, thread a drifting asteroid belt, and brave the radiation of Kirameki Aurora — because the best data is always in the worst neighbourhood. Riding along in the side panel is **HOSHI**, an original chibi AI navigator: her portrait and speech bubble react to every launch, discovery, asteroid bump and low-fuel scare, and she narrates every Survey Log entry in her own voice.
+**Stardrift Survey** is a complete, original 2D space exploration game that runs in any desktop browser with zero dependencies — just open `game/index.html`. You pilot the last survey ship of the Meridian Relay across an unmapped 2000×1400 sector: chart twelve wildly different worlds, from the singing crystal fields of Suisho Fields to the blinking derelict Yūrei Lantern, trade your findings for fuel at the starbase, thread a drifting asteroid belt, and brave the radiation of Kirameki Aurora — because the best data is always in the worst neighbourhood. Riding along in the side panel is **HOSHI**, an original chibi AI navigator: her portrait and speech bubble react to every launch, discovery, asteroid bump and low-fuel scare, and she narrates every Survey Log entry in her own voice.
 
 ## How to play
 
@@ -12,7 +12,7 @@
 2. Click **Launch Mission** (or press Enter).
 3. Fly to a site, slow down, and **hold E** to survey it. Surveyed sites pay out Data Cores and write a discovery into your Survey Log.
 4. Watch fuel: thrust burns it. Dock at **Meridian Relay** (arrive slow and close) to trade **3 Data Cores → 40 fuel** with **F**; your hull also repairs free while docked.
-5. Survey all **9 sites** to win. Lose your hull, or drift empty and stranded, and the mission ends.
+5. Survey all **12 sites** to win. Lose your hull, or drift empty and stranded, and the mission ends.
 
 ## Controls
 
@@ -28,7 +28,7 @@
 
 ## Features
 
-- **Nine hand-placed, hand-written sites** — ice, ocean, ember and fungal worlds, crystal shards, ancient ruins, a banded gas giant, a derelict station and a radiation-wreathed aurora world — each drawn with its own vector art and palette, and each with 2–3 original discovery log entries chosen at random.
+- **Twelve hand-placed, hand-written sites** — ice, ocean, ember and fungal worlds, crystal shards, ancient ruins, a banded gas giant, a derelict station, a radiation-wreathed aurora world, a mirror-still black ocean, a blooming garden world and a sun-scoured glass desert — each drawn with its own vector art and palette, and each with 3 original discovery log entries chosen at random.
 - **Real flight model**: thrust with inertia and damping, a scrolling camera, three-layer parallax starfield and nebulae, and a live minimap.
 - **Resource management**: Fuel, Hull and Data Cores in a permanent HUD, plus a mission clock in Sols — and a starbase economy (cores → fuel, free docked repairs) that makes routing a real decision.
 - **Fair, visible hazards**: a 46-rock drifting asteroid belt (impacts cost hull and bounce you clear) and Kirameki Aurora's dashed radiation zone, which drains hull — faster while you survey inside it.
@@ -65,6 +65,6 @@ node main.ts
 
 - **It is a real, complete game** — a full loop (explore → survey → trade → survive → win/lose) with scoring, escalating routing decisions and replay value from randomised discovery entries and a drifting hazard belt; not a demo or a toy scene.
 - **Originality** — name, sector, sites, writing, art and code are all original to this entry; every visual is drawn in code (canvas vector shapes and gradients), with no copied assets, sprites or text.
-- **Exploration first** — the whole design serves the brief: nine distinct places worth reaching, a log that rewards you for reaching them, and a map/minimap/marker system built for wandering.
+- **Exploration first** — the whole design serves the brief: twelve distinct places worth reaching, a log that rewards you for reaching them, and a map/minimap/marker system built for wandering.
 - **Polish** — parallax starfield, nebulae, engine glow, per-site palettes, synthesized SFX, animated log, HOSHI's portrait and reactions, and finished title/pause/end screens.
 - **Craft** — clean, commented, sectioned code; a Node verifier (`main.ts`) that proves the entry is intact; MIT-licensed.
