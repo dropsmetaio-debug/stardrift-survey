@@ -3,155 +3,142 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stardrift Survey — a Meridian Relay charting mission</title>
+<title>Stardrift Survey — chart twelve worlds for the Meridian Relay</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="layout">
 
-<!-- HOSHI, drawn once as a symbol and stamped wherever she appears.
-     Original chibi navigator: rose twin-tails, a gold star hairpin, and the
-     Relay-issue headset she never takes off. -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <linearGradient id="hoshiHair" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffc7dd"/>
-      <stop offset="1" stop-color="#f78fb8"/>
-    </linearGradient>
-    <linearGradient id="hoshiSuit" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fdfdff"/>
-      <stop offset="1" stop-color="#bcd7f5"/>
-    </linearGradient>
-  </defs>
-  <symbol id="hoshiFace" viewBox="0 0 120 120">
-    <!-- twin tails behind everything -->
-    <ellipse cx="14" cy="74" rx="11" ry="30" fill="url(#hoshiHair)" transform="rotate(14 14 74)"/>
-    <ellipse cx="106" cy="74" rx="11" ry="30" fill="url(#hoshiHair)" transform="rotate(-14 106 74)"/>
-    <!-- back hair mass -->
-    <circle cx="60" cy="52" r="40" fill="url(#hoshiHair)"/>
-    <!-- shoulders / uniform -->
-    <path d="M28 120 Q32 94 60 94 Q88 94 92 120 Z" fill="url(#hoshiSuit)"/>
-    <path d="M52 96 L60 106 L68 96 L64 120 L56 120 Z" fill="#ff7fb0"/>
-    <circle cx="60" cy="112" r="3" fill="#ffd166"/>
-    <!-- face -->
-    <circle cx="60" cy="56" r="31" fill="#ffe7d6"/>
-    <!-- fringe: three scallops across the brow -->
-    <path d="M29 52 Q30 24 60 23 Q90 24 91 52 Q82 38 74 48 Q68 34 60 46 Q52 34 46 48 Q38 38 29 52 Z" fill="url(#hoshiHair)"/>
-    <!-- star hairpin -->
-    <path d="M84 30 l2.6 5.3 5.9.9 -4.3 4.1 1 5.8 -5.2-2.7 -5.2 2.7 1-5.8 -4.3-4.1 5.9-.9 Z" fill="#ffd166" stroke="#e0a92e" stroke-width="1"/>
-    <!-- eyes -->
-    <ellipse cx="47" cy="60" rx="5.4" ry="7.6" fill="#3a2340"/>
-    <ellipse cx="73" cy="60" rx="5.4" ry="7.6" fill="#3a2340"/>
-    <circle cx="48.8" cy="56.8" r="2.1" fill="#ffffff"/>
-    <circle cx="74.8" cy="56.8" r="2.1" fill="#ffffff"/>
-    <circle cx="45.4" cy="63.4" r="1.1" fill="#9be7ff"/>
-    <circle cx="71.4" cy="63.4" r="1.1" fill="#9be7ff"/>
-    <!-- blush + mouth -->
-    <ellipse cx="38" cy="69" rx="5.4" ry="2.8" fill="#ffb3c6" opacity="0.85"/>
-    <ellipse cx="82" cy="69" rx="5.4" ry="2.8" fill="#ffb3c6" opacity="0.85"/>
-    <path d="M56 71 Q60 74.6 64 71" fill="none" stroke="#b3546e" stroke-width="1.8" stroke-linecap="round"/>
-    <!-- headset: band, near ear cup, microphone boom -->
-    <path d="M31 50 Q33 22 60 21 Q87 22 89 50" fill="none" stroke="#35507f" stroke-width="4.4" stroke-linecap="round"/>
-    <rect x="26" y="48" width="9" height="15" rx="4" fill="#35507f"/>
-    <rect x="28" y="51" width="5" height="9" rx="2.4" fill="#7fe7ea"/>
-    <path d="M31 63 Q33 76 47 78" fill="none" stroke="#35507f" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="49" cy="78" r="2.8" fill="#35507f"/>
-  </symbol>
-</svg>
+  <!-- ======================= the stage ======================= -->
+  <main id="stage">
+    <canvas id="gameCanvas" width="920" height="620"></canvas>
 
-<div id="app">
-  <header class="site-head">
-    <div class="brand">
-      <h1>STARDRIFT <span>SURVEY</span></h1>
-      <p>Meridian Relay deep-range charting mission · Sector Unmapped-9</p>
+    <section id="titleScreen" class="overlay">
+      <p class="kicker">Meridian Relay · Deep Survey Division</p>
+      <h1 class="gameTitle">STARDRIFT<span>SURVEY</span></h1>
+      <p class="tagline">One small ship, twelve uncharted worlds, and a navigator
+        who has opinions about all of them. Chart the whole sector before
+        your fuel — or your hull — runs out.</p>
+      <button id="launchBtn" class="bigBtn" type="button">Launch Mission</button>
+      <p class="controlsLine"><b>W A S D</b> thrust &nbsp;·&nbsp; hold <b>E</b> to survey
+        &nbsp;·&nbsp; <b>F</b> trade at the Relay &nbsp;·&nbsp; click to set a marker
+        &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> mute</p>
+    </section>
+
+    <section id="pauseScreen" class="overlay hidden">
+      <h2 class="screenTitle">Paused</h2>
+      <p class="screenText">The sector holds its breath. HOSHI is using the
+        break to alphabetise the star charts again.</p>
+      <button id="resumeBtn" class="bigBtn" type="button">Resume</button>
+      <button id="pauseRestartBtn" class="ghostBtn" type="button">Restart Mission</button>
+    </section>
+
+    <section id="endScreen" class="overlay hidden">
+      <h2 id="endTitle" class="screenTitle">Survey Complete</h2>
+      <p id="endText" class="screenText"></p>
+      <p id="endHoshi" class="endHoshi"></p>
+      <button id="againBtn" class="bigBtn" type="button">Fly Again</button>
+      <p class="controlsLine">or press <b>R</b></p>
+    </section>
+  </main>
+
+  <!-- ======================= the side panel ======================= -->
+  <aside id="panel">
+    <div id="hoshiCard">
+      <div id="hoshiPortrait" aria-hidden="true">
+        <!-- HOSHI, the navigator: an original chibi portrait drawn in SVG.
+             Round face, rose-pink twin buns, a gold star hairpin, a Relay
+             headset, and a teal scarf over her survey-division collar. -->
+        <svg viewBox="0 0 200 200" width="118" height="118" role="img" aria-label="HOSHI, your navigator">
+          <defs>
+            <linearGradient id="hairShade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffb3d9"/>
+              <stop offset="1" stop-color="#e56aa6"/>
+            </linearGradient>
+            <linearGradient id="scarfShade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7df9ff"/>
+              <stop offset="1" stop-color="#2aa7bd"/>
+            </linearGradient>
+          </defs>
+          <!-- shoulders and collar -->
+          <path d="M52 200 C56 168 76 156 100 156 C124 156 144 168 148 200 Z" fill="#31456e"/>
+          <path d="M78 162 L100 182 L122 162 L112 156 L100 166 L88 156 Z" fill="#f4f7ff"/>
+          <!-- scarf -->
+          <path d="M70 158 C84 172 116 172 130 158 L126 176 C112 186 88 186 74 176 Z" fill="url(#scarfShade)"/>
+          <path d="M118 176 L132 196 L120 200 L108 182 Z" fill="url(#scarfShade)"/>
+          <!-- back hair -->
+          <path d="M100 18 C56 18 40 56 42 96 C43 128 52 148 62 158 L138 158 C148 148 157 128 158 96 C160 56 144 18 100 18 Z" fill="url(#hairShade)"/>
+          <!-- twin buns -->
+          <circle cx="42" cy="42" r="17" fill="url(#hairShade)"/>
+          <circle cx="158" cy="42" r="17" fill="url(#hairShade)"/>
+          <circle cx="42" cy="42" r="7" fill="#ffd166"/>
+          <circle cx="158" cy="42" r="7" fill="#ffd166"/>
+          <!-- face -->
+          <ellipse cx="100" cy="102" rx="46" ry="44" fill="#ffe9dc"/>
+          <!-- fringe -->
+          <path d="M54 100 C52 58 74 40 100 40 C126 40 148 58 146 100 C138 76 128 70 122 84 C116 66 104 62 100 78 C94 60 78 66 74 84 C66 68 58 78 54 100 Z" fill="url(#hairShade)"/>
+          <!-- ahoge -->
+          <path d="M100 40 C98 26 108 16 120 16 C110 24 110 32 114 40 C108 36 104 36 100 40 Z" fill="#e56aa6"/>
+          <!-- star hairpin -->
+          <path d="M132 66 L135.5 74 L144 74.5 L137.5 80 L139.5 88.5 L132 84 L124.5 88.5 L126.5 80 L120 74.5 L128.5 74 Z" fill="#ffd166" stroke="#e09f3e" stroke-width="1.5"/>
+          <!-- headset -->
+          <path d="M56 96 C56 62 74 44 100 44 C126 44 144 62 144 96" fill="none" stroke="#31456e" stroke-width="6" stroke-linecap="round"/>
+          <rect x="48" y="90" width="13" height="24" rx="6" fill="#31456e"/>
+          <rect x="139" y="90" width="13" height="24" rx="6" fill="#31456e"/>
+          <path d="M55 112 C58 128 70 136 86 138" fill="none" stroke="#31456e" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="89" cy="138" r="4.5" fill="#ffd166"/>
+          <!-- eyes -->
+          <g id="hoshiEyes">
+            <ellipse cx="80" cy="106" rx="7" ry="10" fill="#33305e"/>
+            <ellipse cx="120" cy="106" rx="7" ry="10" fill="#33305e"/>
+            <circle cx="82.5" cy="102" r="2.8" fill="#ffffff"/>
+            <circle cx="122.5" cy="102" r="2.8" fill="#ffffff"/>
+            <circle cx="77.5" cy="110" r="1.4" fill="#bfe9ff"/>
+            <circle cx="117.5" cy="110" r="1.4" fill="#bfe9ff"/>
+          </g>
+          <!-- brows, nose, mouth, blush -->
+          <path d="M71 90 C76 86 84 86 89 89" fill="none" stroke="#c2507f" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M111 89 C116 86 124 86 129 90" fill="none" stroke="#c2507f" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M100 116 L98 121 C99 123 101 123 102 122" fill="none" stroke="#e0a184" stroke-width="2" stroke-linecap="round"/>
+          <path id="hoshiMouth" d="M92 128 C96 133 104 133 108 128" fill="none" stroke="#b5446e" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="66" cy="122" rx="8" ry="4.5" fill="#ffb3c8" opacity="0.75"/>
+          <ellipse cx="134" cy="122" rx="8" ry="4.5" fill="#ffb3c8" opacity="0.75"/>
+        </svg>
+      </div>
+      <div id="hoshiBubble">
+        <span id="hoshiName">HOSHI · NAVIGATOR</span>
+        <p id="hoshiBubbleText">All charts loaded and double-checked. Pick a world, captain — I will keep the kettle on.</p>
+      </div>
     </div>
-    <p class="head-hint">Sound <kbd>M</kbd> · Pause <kbd>P</kbd> · Restart <kbd>R</kbd></p>
-  </header>
 
-  <div id="layout">
-    <div id="stage">
-      <canvas id="gameCanvas" width="960" height="690"></canvas>
-
-      <div id="titleScreen" class="screen">
-        <svg class="hoshiPic big"><use href="#hoshiFace"/></svg>
-        <h2 class="screen-title">Nine worlds. One little ship.<br>Every chart blank.</h2>
-        <p class="screen-text">Pilot the Relay's last survey ship across a 2000 × 1400 sector.
-          Chart all <b>9 sites</b>, trade Data Cores for fuel at the Meridian Relay,
-          mind the asteroid belt — and keep out of the aurora's radiation, mostly.</p>
-        <button id="launchBtn" class="btn" type="button">🚀 Launch Mission</button>
-        <p class="screen-note">or press <kbd>Enter</kbd> · <kbd>W A S D</kbd> thrust · hold <kbd>E</kbd> at a site to survey · click sets a nav marker</p>
+    <div id="hud">
+      <div class="hudRow">
+        <span class="hudLabel">Fuel</span>
+        <div class="bar"><div id="fuelBar" class="fill fuelFill"></div></div>
+        <span id="fuelValue" class="hudValue">100</span>
       </div>
-
-      <div id="pauseScreen" class="screen" hidden>
-        <h2 class="screen-title">Paused</h2>
-        <p class="screen-text">The sector holds its breath. HOSHI is using the break to alphabetise the star charts again.</p>
-        <button id="resumeBtn" class="btn" type="button">Resume</button>
-        <p class="screen-note">or press <kbd>P</kbd> / <kbd>Esc</kbd></p>
+      <div class="hudRow">
+        <span class="hudLabel">Hull</span>
+        <div class="bar"><div id="hullBar" class="fill hullFill"></div></div>
+        <span id="hullValue" class="hudValue">100</span>
       </div>
-
-      <div id="endScreen" class="screen" hidden>
-        <svg class="hoshiPic big"><use href="#hoshiFace"/></svg>
-        <h2 id="endTitle" class="screen-title">Mission complete</h2>
-        <p id="endHoshiText" class="screen-hoshi"></p>
-        <p id="endText" class="screen-text"></p>
-        <div id="endScore" class="score-box"></div>
-        <button id="restartBtn" class="btn" type="button">Fly Again</button>
-        <p class="screen-note">or press <kbd>R</kbd></p>
+      <div class="hudGrid">
+        <div class="hudCell"><span class="hudLabel">Data Cores</span><b id="coresValue">0</b></div>
+        <div class="hudCell"><span class="hudLabel">Sites</span><b id="sitesValue">0 / 12</b></div>
+        <div class="hudCell"><span class="hudLabel">Clock</span><b id="clockValue">Sol 1 · 00:00</b></div>
+        <div class="hudCell"><span class="hudLabel">Standing</span><b id="scoreValue">Score 200</b></div>
       </div>
     </div>
 
-    <aside id="panel">
-      <section class="card hoshi-card">
-        <svg class="hoshiPic"><use href="#hoshiFace"/></svg>
-        <div class="bubble">
-          <span class="bubble-name">HOSHI says</span>
-          <p id="hoshiBubbleText">Charts blank, tanks full, crew adorable. Ready when you are, Captain.</p>
-        </div>
-      </section>
+    <p id="statusLine">Standing by at Meridian Relay.</p>
 
-      <section class="card">
-        <div class="meter">
-          <span class="m-label">Fuel</span>
-          <div class="track"><div id="fuelBar" class="fill"></div></div>
-          <span id="fuelValue" class="m-value">100</span>
-        </div>
-        <div class="meter">
-          <span class="m-label">Hull</span>
-          <div class="track"><div id="hullBar" class="fill"></div></div>
-          <span id="hullValue" class="m-value">100</span>
-        </div>
-        <div class="stat-grid">
-          <div class="stat"><span>Data Cores</span><b id="coresValue">0</b></div>
-          <div class="stat"><span>Sites</span><b id="sitesValue">0 / 9</b></div>
-          <div class="stat"><span>Mission clock</span><b id="clockValue">Sol 1 · 00:00</b></div>
-          <div class="stat"><span>Standing</span><b id="scoreValue">Score 200</b></div>
-        </div>
-        <p id="statusLine">Awaiting launch.</p>
-      </section>
+    <h3 id="logTitle">Survey Log</h3>
+    <ul id="surveyLog"></ul>
 
-      <section class="card">
-        <h3 class="card-title">Sector map</h3>
-        <canvas id="minimap" width="248" height="174"></canvas>
-      </section>
-
-      <section class="card grow">
-        <h3 class="card-title">Survey Log</h3>
-        <ul id="surveyLog"></ul>
-      </section>
-
-      <section class="card help">
-        <h3 class="card-title">Helm card</h3>
-        <table>
-          <tr><td><kbd>W A S D</kbd> / <kbd>←↑↓→</kbd></td><td>Thrust — gentle inertia, burns fuel</td></tr>
-          <tr><td>Mouse click</td><td>Drop a navigation marker</td></tr>
-          <tr><td>Hold <kbd>E</kbd> / <kbd>Space</kbd></td><td>Survey a site you are close to and slow over</td></tr>
-          <tr><td><kbd>F</kbd></td><td>Trade 3 cores → 40 fuel, while docked</td></tr>
-          <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>Pause</td></tr>
-          <tr><td><kbd>M</kbd></td><td>Sound on / off</td></tr>
-          <tr><td><kbd>R</kbd></td><td>Restart, from the end screens</td></tr>
-        </table>
-      </section>
-    </aside>
-  </div>
+    <p class="keysHelp">Dock slow &amp; close at the Relay: hull repairs free, and
+      <b>F</b> trades 3 Data Cores for 40 fuel. The Relay trickle-charges a dry
+      ship a small emergency reserve — never enough to be careless with.</p>
+  </aside>
 </div>
 
 <script src="config.js"></script>
